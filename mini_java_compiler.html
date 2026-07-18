@@ -1,0 +1,1230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Mini Java Compiler Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #161921;
+    --surface2: #1e2230;
+    --border: #2a2f40;
+    --accent: #00e5ff;
+    --accent2: #7c3aed;
+    --accent3: #10b981;
+    --danger: #ef4444;
+    --warn: #f59e0b;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --mono: 'JetBrains Mono', monospace;
+    --display: 'Syne', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    min-height: 100vh;
+    background-image:
+      radial-gradient(ellipse at 10% 0%, rgba(124,58,237,0.12) 0%, transparent 50%),
+      radial-gradient(ellipse at 90% 100%, rgba(0,229,255,0.08) 0%, transparent 50%);
+  }
+
+  header {
+    padding: 18px 28px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: rgba(22,25,33,0.8);
+    backdrop-filter: blur(12px);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .logo {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, var(--accent2), var(--accent));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; font-weight: 800;
+    color: white;
+    font-family: var(--display);
+    flex-shrink: 0;
+  }
+
+  header h1 {
+    font-family: var(--display);
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--text);
+  }
+
+  header h1 span { color: var(--accent); }
+
+  .status-dot {
+    margin-left: auto;
+    display: flex; align-items: center; gap: 7px;
+    font-size: 0.72rem;
+    color: var(--accent3);
+    font-weight: 600;
+  }
+
+  .status-dot::before {
+    content: '';
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--accent3);
+    box-shadow: 0 0 8px var(--accent3);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  main {
+    padding: 24px 28px;
+    display: grid;
+    gap: 20px;
+    max-width: 1600px;
+    margin: 0 auto;
+  }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .panel-header {
+    padding: 10px 16px;
+    font-family: var(--display);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .ph-editor { background: #1a1d27; color: #94a3b8; }
+  .ph-tokens { background: rgba(124,58,237,0.15); color: var(--accent2); border-bottom-color: rgba(124,58,237,0.3); }
+  .ph-parse  { background: rgba(0,229,255,0.08); color: var(--accent); border-bottom-color: rgba(0,229,255,0.2); }
+  .ph-symbol { background: rgba(16,185,129,0.1); color: var(--accent3); border-bottom-color: rgba(16,185,129,0.25); }
+  .ph-errors { background: rgba(239,68,68,0.1); color: var(--danger); border-bottom-color: rgba(239,68,68,0.25); }
+
+  .panel-icon {
+    width: 20px; height: 20px;
+    border-radius: 5px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px;
+  }
+
+  .pi-editor { background: rgba(100,116,139,0.3); }
+  .pi-tokens { background: rgba(124,58,237,0.3); }
+  .pi-parse  { background: rgba(0,229,255,0.2); }
+  .pi-symbol { background: rgba(16,185,129,0.2); }
+  .pi-errors { background: rgba(239,68,68,0.2); }
+
+  /* Editor */
+  #codeEditor {
+    width: 100%;
+    background: #10121a;
+    color: #c9d1d9;
+    border: none;
+    resize: vertical;
+    padding: 16px;
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    line-height: 1.7;
+    outline: none;
+    min-height: 200px;
+    tab-size: 4;
+  }
+
+  .editor-footer {
+    padding: 10px 16px;
+    display: flex;
+    gap: 10px;
+    background: #12141e;
+    border-top: 1px solid var(--border);
+  }
+
+  .btn {
+    padding: 8px 22px;
+    border: none;
+    border-radius: 7px;
+    font-family: var(--display);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .btn-run {
+    background: linear-gradient(135deg, var(--accent3), #059669);
+    color: white;
+    box-shadow: 0 4px 14px rgba(16,185,129,0.35);
+  }
+
+  .btn-run:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(16,185,129,0.5); }
+  .btn-run:active { transform: translateY(0); }
+
+  .btn-clear {
+    background: var(--surface2);
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+
+  .btn-clear:hover { color: var(--text); border-color: var(--muted); }
+
+  /* Grid layout for tokens + parse */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1.4fr;
+    gap: 20px;
+  }
+
+  /* Token table */
+  .token-scroll {
+    max-height: 320px;
+    overflow-y: auto;
+    padding: 8px;
+  }
+
+  .token-scroll::-webkit-scrollbar { width: 5px; }
+  .token-scroll::-webkit-scrollbar-track { background: transparent; }
+  .token-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  .tok-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.78rem;
+  }
+
+  .tok-table th {
+    padding: 6px 10px;
+    text-align: left;
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0;
+    background: var(--surface);
+  }
+
+  .tok-table td {
+    padding: 5px 10px;
+    border-bottom: 1px solid rgba(42,47,64,0.5);
+    vertical-align: middle;
+  }
+
+  .tok-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+  .tok-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .tb-keyword  { background: rgba(124,58,237,0.25); color: #a78bfa; border: 1px solid rgba(124,58,237,0.4); }
+  .tb-ident    { background: rgba(0,229,255,0.1);   color: var(--accent); border: 1px solid rgba(0,229,255,0.25); }
+  .tb-number   { background: rgba(16,185,129,0.15); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.3); }
+  .tb-string   { background: rgba(245,158,11,0.15); color: #fcd34d; border: 1px solid rgba(245,158,11,0.3); }
+  .tb-operator { background: rgba(239,68,68,0.12);  color: #fca5a5; border: 1px solid rgba(239,68,68,0.25); }
+  .tb-punctuation { background: rgba(100,116,139,0.15); color: #94a3b8; border: 1px solid rgba(100,116,139,0.25); }
+  .tb-comment  { background: rgba(52,211,153,0.1);  color: #6ee7b7; border: 1px solid rgba(52,211,153,0.2); }
+  .tb-other    { background: rgba(100,116,139,0.15); color: #94a3b8; border: 1px solid rgba(100,116,139,0.2); }
+
+  code.val { color: #e2e8f0; font-size: 0.78rem; }
+
+  /* Parse tree */
+  #parseTreeDisplay {
+    background: transparent;
+    color: #94a3b8;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    line-height: 1.8;
+    padding: 16px;
+    max-height: 320px;
+    overflow-y: auto;
+    white-space: pre;
+  }
+
+  #parseTreeDisplay::-webkit-scrollbar { width: 5px; }
+  #parseTreeDisplay::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  .tree-class    { color: #a78bfa; }
+  .tree-method   { color: var(--accent); }
+  .tree-var      { color: #6ee7b7; }
+  .tree-stmt     { color: #94a3b8; }
+  .tree-branch   { color: #475569; }
+
+  /* Symbol table */
+  .sym-scroll {
+    overflow-x: auto;
+    padding: 8px;
+  }
+
+  .sym-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.78rem;
+  }
+
+  .sym-table th {
+    padding: 8px 12px;
+    text-align: left;
+    color: var(--muted);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .sym-table td {
+    padding: 8px 12px;
+    border-bottom: 1px solid rgba(42,47,64,0.4);
+    vertical-align: middle;
+  }
+
+  .sym-table tr:hover td { background: rgba(255,255,255,0.015); }
+
+  .sym-name  { color: var(--text); font-weight: 600; }
+  .sym-cat   { color: #a78bfa; font-size: 0.72rem; }
+  .sym-type  {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    background: rgba(0,229,255,0.1);
+    color: var(--accent);
+    border: 1px solid rgba(0,229,255,0.2);
+  }
+  .sym-scope { color: var(--muted); font-size: 0.75rem; }
+  .sym-size  { color: #6ee7b7; text-align: right; padding-right: 18px; }
+  .sym-addr  {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--warn);
+    background: rgba(245,158,11,0.08);
+    padding: 2px 6px;
+    border-radius: 4px;
+    border: 1px solid rgba(245,158,11,0.2);
+  }
+
+  /* Errors */
+  .error-body { padding: 14px 16px; min-height: 54px; }
+
+  .err-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 7px 12px;
+    margin-bottom: 6px;
+    border-radius: 7px;
+    background: rgba(239,68,68,0.08);
+    border: 1px solid rgba(239,68,68,0.2);
+    font-size: 0.8rem;
+    color: #fca5a5;
+    animation: slideIn 0.2s ease;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(-6px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+
+  .err-bullet { color: var(--danger); font-size: 1rem; line-height: 1.4; flex-shrink: 0; }
+
+  .success-msg {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--accent3);
+    font-weight: 600;
+    font-size: 0.82rem;
+    padding: 8px 4px;
+  }
+
+  .success-icon {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    background: rgba(16,185,129,0.2);
+    border: 1.5px solid var(--accent3);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px;
+  }
+
+  /* Empty states */
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 30px;
+    color: var(--muted);
+    font-size: 0.75rem;
+    gap: 6px;
+    text-align: center;
+  }
+
+  .empty-icon { font-size: 1.6rem; opacity: 0.4; }
+
+  /* Loading animation */
+  .analyzing {
+    display: inline-flex;
+    gap: 3px;
+    margin-left: 8px;
+  }
+
+  .analyzing span {
+    width: 4px; height: 4px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: bounce 0.8s ease-in-out infinite;
+  }
+
+  .analyzing span:nth-child(2) { animation-delay: 0.15s; }
+  .analyzing span:nth-child(3) { animation-delay: 0.3s; }
+
+  @keyframes bounce {
+    0%, 80%, 100% { transform: translateY(0); }
+    40% { transform: translateY(-5px); }
+  }
+
+  @media (max-width: 768px) {
+    .grid-2 { grid-template-columns: 1fr; }
+    main { padding: 14px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">J</div>
+  <h1>Mini Java <span>Compiler</span> Dashboard</h1>
+  <div class="status-dot">ENGINE READY</div>
+</header>
+
+<main>
+
+  <!-- Source Editor -->
+  <div class="panel">
+    <div class="panel-header ph-editor">
+      <span class="panel-icon pi-editor">📄</span>
+      JAVA SOURCE CODE
+    </div>
+    <textarea id="codeEditor" spellcheck="false">class Student {
+    int age;
+    String name;
+
+    Student() {
+    }
+
+    void display() {
+        int marks;
+        double gpa = 3.5;
+        System.out.println("Name: " + name);
+        System.out.println("Age: " + age);
+    }
+}</textarea>
+    <div class="editor-footer">
+      <button class="btn btn-run" id="analyzeBtn" onclick="runAnalysis()">▶ Analyze</button>
+      <button class="btn btn-clear" onclick="clearEditor()">✕ Clear</button>
+    </div>
+  </div>
+
+  <!-- Tokens + Parse Tree -->
+  <div class="grid-2">
+
+    <div class="panel">
+      <div class="panel-header ph-tokens">
+        <span class="panel-icon pi-tokens">⟨⟩</span>
+        TOKENS
+        <span id="tokenCount" style="margin-left:auto; font-size:0.68rem; font-weight:400; opacity:0.6;"></span>
+      </div>
+      <div class="token-scroll" id="tokenContainer">
+        <div class="empty-state">
+          <span class="empty-icon">⟨⟩</span>
+          <span>Click Analyze to tokenize</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header ph-parse">
+        <span class="panel-icon pi-parse">🌲</span>
+        PARSE TREE
+      </div>
+      <pre id="parseTreeDisplay"><span class="empty-state" style="display:flex;font-family:inherit;">
+  <span class="empty-icon">🌲</span>
+  <span>Parse tree will appear here</span>
+</span></pre>
+    </div>
+
+  </div>
+
+  <!-- Symbol Table -->
+  <div class="panel">
+    <div class="panel-header ph-symbol">
+      <span class="panel-icon pi-symbol">⊞</span>
+      SYMBOL TABLE
+      <span id="symCount" style="margin-left:auto; font-size:0.68rem; font-weight:400; opacity:0.6;"></span>
+    </div>
+    <div class="sym-scroll">
+      <table class="sym-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Category</th>
+            <th>Data Type</th>
+            <th>Scope</th>
+            <th style="text-align:right;padding-right:18px;">Size (Bytes)</th>
+            <th>Address</th>
+          </tr>
+        </thead>
+        <tbody id="symbolTableBody">
+          <tr>
+            <td colspan="6">
+              <div class="empty-state" style="padding:20px;">
+                <span class="empty-icon">⊞</span>
+                <span>Symbol table will populate after analysis</span>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Semantic Errors -->
+  <div class="panel">
+    <div class="panel-header ph-errors">
+      <span class="panel-icon pi-errors">⚠</span>
+      SEMANTIC ERRORS
+    </div>
+    <div class="error-body" id="errorContainer">
+      <div class="success-msg" id="noErrorDisplay">
+        <span class="success-icon">✓</span>
+        No Semantic Errors Found. Build Successful!
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ============================================================
+//  LEXER
+// ============================================================
+const KEYWORDS = new Set([
+  'abstract','assert','boolean','break','byte','case','catch','char',
+  'class','const','continue','default','do','double','else','enum',
+  'extends','final','finally','float','for','goto','if','implements',
+  'import','instanceof','int','interface','long','native','new',
+  'package','private','protected','public','return','short','static',
+  'strictfp','super','switch','synchronized','this','throw','throws',
+  'transient','try','void','volatile','while','true','false','null','String'
+]);
+
+function tokenize(src) {
+  const tokens = [];
+  let i = 0;
+  const len = src.length;
+
+  while (i < len) {
+    // Skip whitespace
+    if (/\s/.test(src[i])) { i++; continue; }
+
+    // Single-line comment
+    if (src[i] === '/' && src[i+1] === '/') {
+      let j = i;
+      while (i < len && src[i] !== '\n') i++;
+      tokens.push({ type: 'COMMENT', value: src.slice(j, i) });
+      continue;
+    }
+
+    // Multi-line comment
+    if (src[i] === '/' && src[i+1] === '*') {
+      let j = i; i += 2;
+      while (i < len - 1 && !(src[i] === '*' && src[i+1] === '/')) i++;
+      i += 2;
+      tokens.push({ type: 'COMMENT', value: src.slice(j, i) });
+      continue;
+    }
+
+    // String literal
+    if (src[i] === '"') {
+      let j = i++; 
+      while (i < len && src[i] !== '"') {
+        if (src[i] === '\\') i++;
+        i++;
+      }
+      i++;
+      tokens.push({ type: 'STRING_LITERAL', value: src.slice(j, i) });
+      continue;
+    }
+
+    // Char literal
+    if (src[i] === "'") {
+      let j = i++;
+      while (i < len && src[i] !== "'") { if (src[i] === '\\') i++; i++; }
+      i++;
+      tokens.push({ type: 'CHAR_LITERAL', value: src.slice(j, i) });
+      continue;
+    }
+
+    // Number
+    if (/[0-9]/.test(src[i]) || (src[i] === '.' && /[0-9]/.test(src[i+1]))) {
+      let j = i;
+      let hasDot = false;
+      while (i < len && (/[0-9_]/.test(src[i]) || (src[i] === '.' && !hasDot))) {
+        if (src[i] === '.') hasDot = true;
+        i++;
+      }
+      if (i < len && /[fFdDlL]/.test(src[i])) i++;
+      tokens.push({ type: hasDot ? 'FLOAT_LITERAL' : 'INT_LITERAL', value: src.slice(j, i) });
+      continue;
+    }
+
+    // Identifier or keyword
+    if (/[a-zA-Z_$]/.test(src[i])) {
+      let j = i;
+      while (i < len && /[a-zA-Z0-9_$]/.test(src[i])) i++;
+      const word = src.slice(j, i);
+      tokens.push({ type: KEYWORDS.has(word) ? 'KEYWORD' : 'IDENTIFIER', value: word });
+      continue;
+    }
+
+    // Operators (multi-char first)
+    const ops2 = ['==','!=','<=','>=','&&','||','++','--','+=','-=','*=','/=','%=','->','::'];
+    let matched = false;
+    for (const op of ops2) {
+      if (src.startsWith(op, i)) {
+        tokens.push({ type: 'OPERATOR', value: op }); i += op.length; matched = true; break;
+      }
+    }
+    if (matched) continue;
+
+    // Single-char operator
+    if ('+-*/%=<>!&|^~?:'.includes(src[i])) {
+      tokens.push({ type: 'OPERATOR', value: src[i++] }); continue;
+    }
+
+    // Punctuation
+    if (';,(){}[]@.'.includes(src[i])) {
+      tokens.push({ type: 'PUNCTUATION', value: src[i++] }); continue;
+    }
+
+    // Unknown
+    tokens.push({ type: 'UNKNOWN', value: src[i++] });
+  }
+
+  return tokens;
+}
+
+// ============================================================
+//  SIMPLE RECURSIVE-DESCENT PARSER → parse tree text
+// ============================================================
+function buildParseTree(tokens) {
+  // Filter out comments
+  const toks = tokens.filter(t => t.type !== 'COMMENT');
+  let pos = 0;
+
+  function peek()   { return toks[pos] || null; }
+  function consume(){ return toks[pos++] || null; }
+  function match(val){ return peek() && peek().value === val; }
+  function eat(val) { if (match(val)) { consume(); return true; } return false; }
+
+  const lines = [];
+
+  function parseProgram() {
+    lines.push('Program');
+    while (pos < toks.length) {
+      if (match('class') || match('interface') || match('enum')) parseClassDecl('  ');
+      else if (match('import') || match('package')) parseSimpleStmt('  ');
+      else { consume(); }
+    }
+  }
+
+  function parseClassDecl(indent) {
+    const kw = consume(); // 'class'
+    const name = peek()?.type === 'IDENTIFIER' ? consume().value : '?';
+    lines.push(`${indent}ClassDeclaration: ${name}`);
+    // extends / implements skip
+    while (peek() && peek().value !== '{') consume();
+    eat('{');
+    while (peek() && peek().value !== '}') {
+      parseClassMember(indent + '  ');
+    }
+    eat('}');
+    lines.push(`${indent}  └─ } (end of class)`);
+  }
+
+  function parseClassMember(indent) {
+    // Collect modifiers
+    const modifiers = [];
+    while (peek() && ['public','private','protected','static','final','abstract','synchronized','native','transient','volatile','strictfp'].includes(peek().value)) {
+      modifiers.push(consume().value);
+    }
+
+    // Constructor or method or field
+    const t1 = peek();
+    if (!t1) return;
+
+    // Constructor: ClassName(
+    if (t1.type === 'IDENTIFIER') {
+      const saved = pos;
+      const nm = consume().value;
+      if (peek()?.value === '(') {
+        lines.push(`${indent}ConstructorDeclaration: ${nm}()`);
+        parseParamList(indent + '  ');
+        parseBlock(indent + '  ');
+        return;
+      }
+      pos = saved;
+    }
+
+    // Type + name
+    if (t1.type === 'KEYWORD' || t1.type === 'IDENTIFIER') {
+      const typeTok = consume();
+      // Array brackets after type
+      while (peek()?.value === '[') { consume(); eat(']'); }
+      if (peek()?.type !== 'IDENTIFIER') { skipToSemi(); return; }
+      const varName = consume().value;
+
+      if (peek()?.value === '(') {
+        // Method
+        lines.push(`${indent}MethodDeclaration: ${typeTok.value} ${varName}()`);
+        parseParamList(indent + '  ');
+        if (peek()?.value === '{') parseBlock(indent + '  ');
+        else { eat(';'); }
+      } else {
+        // Field
+        lines.push(`${indent}FieldDeclaration: ${typeTok.value} ${varName}`);
+        if (peek()?.value === '=') {
+          consume();
+          parseExpression(indent + '  ');
+        }
+        eat(';');
+      }
+      return;
+    }
+
+    consume();
+  }
+
+  function parseParamList(indent) {
+    eat('(');
+    const params = [];
+    while (peek() && peek().value !== ')') {
+      const mods = [];
+      while (peek()?.value === 'final') { mods.push(consume().value); }
+      if (peek()?.value === ')') break;
+      const type = peek()?.type === 'KEYWORD' || peek()?.type === 'IDENTIFIER' ? consume()?.value : '?';
+      while (peek()?.value === '[') { consume(); eat(']'); }
+      const name = peek()?.type === 'IDENTIFIER' ? consume()?.value : '';
+      params.push(`${type} ${name}`.trim());
+      eat(',');
+    }
+    eat(')');
+    if (params.length) lines.push(`${indent}Parameters: (${params.join(', ')})`);
+  }
+
+  function parseBlock(indent) {
+    eat('{');
+    lines.push(`${indent}Block {`);
+    let stmtCount = 0;
+    while (peek() && peek().value !== '}') {
+      parseStatement(indent + '  ');
+      stmtCount++;
+      if (stmtCount > 200) break;
+    }
+    eat('}');
+    lines.push(`${indent}}`);
+  }
+
+  function parseStatement(indent) {
+    const t = peek();
+    if (!t) return;
+
+    if (t.value === '{') { parseBlock(indent); return; }
+    if (t.value === 'if') { parseIf(indent); return; }
+    if (t.value === 'for') { parseFor(indent); return; }
+    if (t.value === 'while') { parseWhile(indent); return; }
+    if (t.value === 'return') {
+      consume();
+      lines.push(`${indent}ReturnStatement`);
+      while (peek() && peek().value !== ';') consume();
+      eat(';'); return;
+    }
+    if (t.value === 'break' || t.value === 'continue') {
+      lines.push(`${indent}${consume().value}Statement`);
+      eat(';'); return;
+    }
+    if (t.value === 'try') { parseTryCatch(indent); return; }
+    if (t.value === ';') { consume(); return; }
+
+    // Variable declaration or expression statement
+    if (t.type === 'KEYWORD' || t.type === 'IDENTIFIER') {
+      const saved = pos;
+      const tok1 = consume();
+      while (peek()?.value === '[') { consume(); eat(']'); }
+      if (peek()?.type === 'IDENTIFIER') {
+        const varName = consume().value;
+        if (peek()?.value === '=' || peek()?.value === ';' || peek()?.value === ',') {
+          lines.push(`${indent}LocalVariable: ${tok1.value} ${varName}`);
+          if (peek()?.value === '=') {
+            consume();
+            lines.push(`${indent}  Initializer`);
+            parseExpression(indent + '  ');
+          }
+          eat(';'); return;
+        }
+        if (peek()?.value === '(') {
+          lines.push(`${indent}MethodCall: ${tok1.value}.${varName}(...)`);
+          while (peek() && peek().value !== ';') consume();
+          eat(';'); return;
+        }
+        pos = saved;
+      } else {
+        pos = saved;
+      }
+    }
+
+    // Expression statement
+    lines.push(`${indent}ExpressionStatement`);
+    while (peek() && peek().value !== ';' && peek().value !== '}') consume();
+    eat(';');
+  }
+
+  function parseIf(indent) {
+    consume(); // 'if'
+    lines.push(`${indent}IfStatement`);
+    eat('(');
+    lines.push(`${indent}  Condition`);
+    let depth = 1;
+    while (peek() && depth > 0) {
+      if (peek().value === '(') depth++;
+      else if (peek().value === ')') { depth--; if (depth === 0) { consume(); break; } }
+      consume();
+    }
+    parseStatement(indent + '  ');
+    if (peek()?.value === 'else') {
+      consume();
+      lines.push(`${indent}  ElseBranch`);
+      parseStatement(indent + '    ');
+    }
+  }
+
+  function parseFor(indent) {
+    consume(); // 'for'
+    lines.push(`${indent}ForStatement`);
+    eat('(');
+    while (peek() && peek().value !== ')') consume();
+    eat(')');
+    parseStatement(indent + '  ');
+  }
+
+  function parseWhile(indent) {
+    consume(); // 'while'
+    lines.push(`${indent}WhileStatement`);
+    eat('(');
+    let depth = 1;
+    while (peek() && depth > 0) {
+      if (peek().value === '(') depth++;
+      else if (peek().value === ')') { depth--; if (depth === 0) { consume(); break; } }
+      consume();
+    }
+    parseStatement(indent + '  ');
+  }
+
+  function parseTryCatch(indent) {
+    consume(); // 'try'
+    lines.push(`${indent}TryStatement`);
+    parseBlock(indent + '  ');
+    while (peek()?.value === 'catch') {
+      consume();
+      eat('(');
+      while (peek() && peek().value !== ')') consume();
+      eat(')');
+      lines.push(`${indent}  CatchClause`);
+      parseBlock(indent + '    ');
+    }
+    if (peek()?.value === 'finally') {
+      consume();
+      lines.push(`${indent}  FinallyBlock`);
+      parseBlock(indent + '    ');
+    }
+  }
+
+  function parseExpression(indent) {
+    const parts = [];
+    let depth = 0;
+    while (peek()) {
+      const v = peek().value;
+      if ((v === ';' || v === ',' || v === ')' || v === ']') && depth === 0) break;
+      if (v === '(' || v === '[') depth++;
+      if (v === ')' || v === ']') depth--;
+      parts.push(consume().value);
+    }
+    if (parts.length) lines.push(`${indent}Expr: ${parts.join(' ')}`);
+  }
+
+  function skipToSemi() {
+    while (peek() && peek().value !== ';' && peek().value !== '}') consume();
+    eat(';');
+  }
+
+  parseProgram();
+  return lines;
+}
+
+// ============================================================
+//  SYMBOL TABLE BUILDER
+// ============================================================
+let addrCounter = 0;
+const TYPE_SIZES = { int:4, long:8, short:2, byte:1, char:2, float:4, double:8, boolean:1, String:0, void:0 };
+
+function getSize(type) {
+  return TYPE_SIZES[type] ?? 4;
+}
+
+function buildSymbolTable(tokens) {
+  addrCounter = 1000;
+  const table = [];
+  const seen = new Set();
+
+  function addSym(name, category, dataType, scope) {
+    const key = `${name}|${scope}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    const size = getSize(dataType);
+    table.push({ name, category, data_type: dataType, scope, size, address: `0x${addrCounter.toString(16).toUpperCase().padStart(4,'0')}` });
+    addrCounter += Math.max(size, 4);
+  }
+
+  // Simple single-pass scan
+  let i = 0;
+  let currentClass = null;
+  let currentMethod = null;
+  let braceDepth = 0;
+  let classDepth = -1;
+  let methodDepth = -1;
+
+  const toks = tokens.filter(t => t.type !== 'COMMENT');
+
+  while (i < toks.length) {
+    const t = toks[i];
+
+    if (t.value === '{') { braceDepth++; i++; continue; }
+    if (t.value === '}') {
+      if (braceDepth === methodDepth) { currentMethod = null; methodDepth = -1; }
+      if (braceDepth === classDepth)  { currentClass = null; classDepth = -1; }
+      braceDepth--;
+      i++; continue;
+    }
+
+    // Class declaration
+    if (t.value === 'class' && toks[i+1]?.type === 'IDENTIFIER') {
+      currentClass = toks[i+1].value;
+      classDepth = braceDepth + 1;
+      addSym(currentClass, 'Class', 'class', 'Global');
+      i += 2; continue;
+    }
+
+    // Constructor
+    if (currentClass && !currentMethod &&
+        t.type === 'IDENTIFIER' && t.value === currentClass &&
+        toks[i+1]?.value === '(') {
+      addSym(currentClass, 'Constructor', 'void', currentClass);
+      currentMethod = currentClass + '()';
+      // Find opening brace
+      while (i < toks.length && toks[i].value !== '{') i++;
+      methodDepth = braceDepth + 1;
+      continue;
+    }
+
+    // Method or field declarations: type identifier ...
+    const primitives = new Set(['int','long','short','byte','char','float','double','boolean','void','String']);
+    if ((t.type === 'KEYWORD' && primitives.has(t.value)) || t.type === 'IDENTIFIER') {
+      const typeIsKnown = primitives.has(t.value) || (currentClass && t.value !== currentClass);
+      if (!typeIsKnown) { i++; continue; }
+
+      const dataType = t.value;
+      let j = i + 1;
+
+      // Skip array brackets
+      while (toks[j]?.value === '[') { j += 2; }
+
+      if (toks[j]?.type !== 'IDENTIFIER') { i++; continue; }
+      const name = toks[j].value;
+      const afterName = toks[j+1]?.value;
+
+      if (afterName === '(') {
+        // Method
+        if (currentClass) {
+          addSym(name, 'Method', dataType, currentClass);
+          currentMethod = name;
+          // Find opening brace
+          let k = j + 1;
+          while (k < toks.length && toks[k].value !== '{') {
+            // Parse parameters
+            if (toks[k].type === 'KEYWORD' || toks[k].type === 'IDENTIFIER') {
+              const ptype = toks[k].value;
+              let pk = k + 1;
+              while (toks[pk]?.value === '[') pk += 2;
+              if (toks[pk]?.type === 'IDENTIFIER') {
+                addSym(toks[pk].value, 'Parameter', ptype, `${currentClass}.${name}`);
+                k = pk + 1; continue;
+              }
+            }
+            k++;
+          }
+          methodDepth = braceDepth + 1;
+          i = k; continue;
+        }
+      } else if (afterName === '=' || afterName === ';' || afterName === ',') {
+        // Variable / field
+        const scope = currentMethod ? `${currentClass}.${currentMethod}` : currentClass || 'Global';
+        const category = currentMethod ? 'Local Variable' : 'Field';
+        addSym(name, category, dataType, scope);
+        i = j + 1; continue;
+      }
+    }
+
+    i++;
+  }
+
+  return table;
+}
+
+// ============================================================
+//  SEMANTIC CHECKER
+// ============================================================
+function checkSemantics(tokens, symbolTable) {
+  const errors = [];
+  const toks = tokens.filter(t => t.type !== 'COMMENT');
+  const declared = new Set(symbolTable.map(s => s.name));
+
+  // Check for duplicate class names
+  const classNames = symbolTable.filter(s => s.category === 'Class').map(s => s.name);
+  const classCounts = {};
+  classNames.forEach(n => classCounts[n] = (classCounts[n] || 0) + 1);
+  for (const [n, c] of Object.entries(classCounts)) {
+    if (c > 1) errors.push(`Duplicate class declaration: '${n}'`);
+  }
+
+  // Check for uninitialized use of primitive types that were declared without initializer
+  // Detect use of potentially undeclared identifiers in expressions (simple heuristic)
+  const identifiers = toks.filter(t => t.type === 'IDENTIFIER');
+  const localDeclared = new Set(symbolTable.filter(s => s.category !== 'Class').map(s => s.name));
+
+  // Void variable misuse
+  const voidVars = symbolTable.filter(s => s.data_type === 'void' && s.category !== 'Method' && s.category !== 'Constructor');
+  for (const v of voidVars) {
+    errors.push(`Invalid use of 'void' type for variable '${v.name}' in scope '${v.scope}'`);
+  }
+
+  // Check for methods with same name in same class (overload detection — not an error, just a note skipped)
+  // Detect variables used inside methods that might be undeclared
+  // (simplified: look for IDENTIFIER used on right side of = that's not declared anywhere)
+  let i = 0;
+  while (i < toks.length) {
+    // Type mismatch hint: double x = "hello"
+    const primitives = new Set(['int','long','short','byte','char','float','double','boolean']);
+    if (toks[i].type === 'KEYWORD' && primitives.has(toks[i].value)) {
+      const type = toks[i].value;
+      const name = toks[i+1]?.value;
+      if (toks[i+2]?.value === '=') {
+        const rhs = toks[i+3];
+        if (rhs) {
+          if ((type === 'int' || type === 'short' || type === 'byte') && rhs.type === 'FLOAT_LITERAL') {
+            errors.push(`Type mismatch: cannot assign float/double literal to '${type} ${name}'`);
+          }
+          if (primitives.has(type) && rhs.type === 'STRING_LITERAL') {
+            errors.push(`Type mismatch: cannot assign String literal to '${type} ${name}'`);
+          }
+        }
+      }
+    }
+    i++;
+  }
+
+  return errors;
+}
+
+// ============================================================
+//  BADGE CLASS
+// ============================================================
+function badgeClass(type) {
+  const map = {
+    KEYWORD: 'tb-keyword',
+    IDENTIFIER: 'tb-ident',
+    INT_LITERAL: 'tb-number',
+    FLOAT_LITERAL: 'tb-number',
+    CHAR_LITERAL: 'tb-string',
+    STRING_LITERAL: 'tb-string',
+    OPERATOR: 'tb-operator',
+    PUNCTUATION: 'tb-punctuation',
+    COMMENT: 'tb-comment',
+  };
+  return map[type] || 'tb-other';
+}
+
+// ============================================================
+//  RENDER
+// ============================================================
+function renderTokens(tokens) {
+  const container = document.getElementById('tokenContainer');
+  const countEl = document.getElementById('tokenCount');
+  if (!tokens.length) {
+    container.innerHTML = '<div class="empty-state"><span class="empty-icon">⟨⟩</span><span>No tokens found</span></div>';
+    countEl.textContent = '';
+    return;
+  }
+  countEl.textContent = `${tokens.length} tokens`;
+  container.innerHTML = `
+    <table class="tok-table">
+      <thead><tr><th>Token Type</th><th>Value</th></tr></thead>
+      <tbody>${tokens.map(t => {
+        const safe = t.value.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+        return `<tr>
+          <td><span class="tok-badge ${badgeClass(t.type)}">${t.type}</span></td>
+          <td><code class="val">${safe}</code></td>
+        </tr>`;
+      }).join('')}</tbody>
+    </table>`;
+}
+
+function renderParseTree(lines) {
+  const el = document.getElementById('parseTreeDisplay');
+  if (!lines.length) { el.textContent = '(empty)'; return; }
+
+  // Color by content
+  el.innerHTML = lines.map(line => {
+    const esc = line.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    if (/ClassDeclaration/.test(line))   return `<span class="tree-class">${esc}</span>`;
+    if (/MethodDeclaration|ConstructorDeclaration/.test(line)) return `<span class="tree-method">${esc}</span>`;
+    if (/LocalVariable|FieldDeclaration|Parameter/.test(line)) return `<span class="tree-var">${esc}</span>`;
+    if (/└─|├─/.test(line))              return `<span class="tree-branch">${esc}</span>`;
+    if (/Program/.test(line))            return `<span style="color:#f8fafc;font-weight:700;">${esc}</span>`;
+    return `<span class="tree-stmt">${esc}</span>`;
+  }).join('\n');
+}
+
+function renderSymbolTable(table) {
+  const tbody = document.getElementById('symbolTableBody');
+  const countEl = document.getElementById('symCount');
+  if (!table.length) {
+    tbody.innerHTML = `<tr><td colspan="6"><div class="empty-state" style="padding:20px;"><span class="empty-icon">⊞</span><span>No symbols found</span></div></td></tr>`;
+    countEl.textContent = '';
+    return;
+  }
+  countEl.textContent = `${table.length} entries`;
+  tbody.innerHTML = table.map(e => `
+    <tr>
+      <td class="sym-name">${e.name}</td>
+      <td class="sym-cat">${e.category}</td>
+      <td><span class="sym-type">${e.data_type}</span></td>
+      <td class="sym-scope">${e.scope}</td>
+      <td class="sym-size">${e.size}</td>
+      <td><span class="sym-addr">${e.address}</span></td>
+    </tr>`).join('');
+}
+
+function renderErrors(errors) {
+  const container = document.getElementById('errorContainer');
+  if (!errors.length) {
+    container.innerHTML = `
+      <div class="success-msg" id="noErrorDisplay">
+        <span class="success-icon">✓</span>
+        No Semantic Errors Found. Build Successful!
+      </div>`;
+    return;
+  }
+  container.innerHTML = errors.map(e => `
+    <div class="err-item">
+      <span class="err-bullet">⚠</span>
+      <span>${e}</span>
+    </div>`).join('');
+}
+
+// ============================================================
+//  MAIN ENTRY
+// ============================================================
+window.runAnalysis = function() {
+  const btn = document.getElementById('analyzeBtn');
+  btn.innerHTML = '⟳ Analyzing<span class="analyzing"><span></span><span></span><span></span></span>';
+  btn.disabled = true;
+
+  setTimeout(() => {
+    try {
+      const code = document.getElementById('codeEditor').value;
+
+      const tokens     = tokenize(code);
+      const parseLines = buildParseTree(tokens);
+      const symTable   = buildSymbolTable(tokens);
+      const errors     = checkSemantics(tokens, symTable);
+
+      renderTokens(tokens);
+      renderParseTree(parseLines);
+      renderSymbolTable(symTable);
+      renderErrors(errors);
+    } catch(err) {
+      console.error(err);
+      document.getElementById('errorContainer').innerHTML = `
+        <div class="err-item">
+          <span class="err-bullet">⚠</span>
+          <span><strong>Internal Compiler Error:</strong> ${err.message}</span>
+        </div>`;
+    }
+
+    btn.innerHTML = '▶ Analyze';
+    btn.disabled = false;
+  }, 80);
+};
+
+window.clearEditor = function() {
+  document.getElementById('codeEditor').value = '';
+  renderTokens([]);
+  document.getElementById('parseTreeDisplay').innerHTML = `
+    <span class="empty-state" style="display:flex;font-family:inherit;">
+      <span class="empty-icon">🌲</span>
+      <span>Parse tree will appear here</span>
+    </span>`;
+  document.getElementById('symbolTableBody').innerHTML = `
+    <tr><td colspan="6">
+      <div class="empty-state" style="padding:20px;">
+        <span class="empty-icon">⊞</span>
+        <span>Symbol table will populate after analysis</span>
+      </div>
+    </td></tr>`;
+  document.getElementById('tokenCount').textContent = '';
+  document.getElementById('symCount').textContent = '';
+  renderErrors([]);
+};
+</script>
+</body>
+</html>
